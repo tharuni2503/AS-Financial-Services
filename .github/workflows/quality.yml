@@ -59,3 +59,9 @@ jobs:
           fi
 
           npm run test:all
+
+      - name: Verify deployed frontend content, calculators, and local assets
+        run: npm --prefix site run check
+
+      - name: Audit deployed frontend routes, metadata, and sitemap
+        run: npm --prefix site run audit
