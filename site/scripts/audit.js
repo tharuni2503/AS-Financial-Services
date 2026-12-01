@@ -47,6 +47,23 @@ for (const file of htmlFiles) {
     }
   }
 
+  // Images need a text alternative even when their source is decorative;
+  // decorative images must state alt="" explicitly so assistive technology can skip them.
+  for (const match of source.matchAll(/<img\\b([^>]*)>/gi)) {
+    if (!/\\balt\\s*=\\s*(?:"[^"]*"|'[^']*')/i.test(match[1])) {
+      record(file, 'image is missing an explicit alt attribute');
+    }
+  }
+
+  // New-window external links must not expose the opener browsing context.
+  for (const match of source.matchAll(/<a\\b([^>]*)>/gi)) {
+    const attrs = match[1];
+    if (/\\btarget\\s*=\\s*["_']_blank["_']/i.test(attrs) &&
+        !/\\brel\\s*=\\s*["'][^"']*\\bnoopener\\b/i.test(attrs)) {
+      record(file, 'target=_blank link must include rel=noopener');
+    }
+  }
+
   const required = [
     ['<html lang="en"', 'missing lang attribute'],
     ['name="viewport"', 'missing viewport meta'],
