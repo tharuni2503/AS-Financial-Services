@@ -355,3 +355,17 @@ Fix applied in `site/public/assets/css/fallbacks.css`:
 `site/scripts/visual-check.mjs` now forces `data-boot-error` at a 390px viewport and records the result as `interaction.bootErrorUx` with a screenshot at `site/docs/screenshots/boot-error-390.png`. Measured after the fix: banner visible, `flex-direction: column`, `390 x 127.09px`, `0` horizontal overflow, phone link `120 x 44px`, email link `52 x 44px`, both tap-target checks passing.
 
 Verification: `npm --prefix site run check` passed; `npm --prefix site run audit` passed; final `npm --prefix site run visual` passed with 165 layouts, 0 overflow, 0 missing H1, 0 JS exceptions, 0 missing image dimensions, 11 expected 404 pages, 0 external-network warnings. These post-push changes remain local and uncommitted.
+
+
+## CI verification addendum — 2026-12-02
+
+This addendum records the latest GitHub Actions run on the active improvement branch. It is automated branch verification, not a production deployment or final handover approval.
+
+- Enquiry editor regression: the form now submits the selected product value; the integration test edits the enquiry, reloads it from the API, and verifies persisted fields.
+- Static accessibility/security audit: all 16 HTML pages are checked for explicit image alt attributes (including empty alt for decorative images) and safe `rel=noopener` on links opening new tabs.
+- Full Node test suite: **161 tests, 159 passed, 0 failed, 2 skipped** (environment-gated PostgreSQL integration checks).
+- Static frontend audit: **16 pages and 71 sitemap URLs** passed.
+- Headless Chrome: **165 route/viewport layouts**, 0 horizontal overflow failures, 0 missing H1 checks, 0 missing image dimensions, 0 JavaScript exceptions.
+- Workflow: [GitHub Actions run 46723616857](https://github.com/tharuni2503/AS-Financial-Services/actions/runs/46723616857).
+
+Remaining before a verified 9.5/10 production sign-off: current mobile and desktop Lighthouse runs on the deployed build, real-device testing, production backend/session and form verification, backup/restore evidence, and owner-approved real lender/testimonial data. No production database records or public content were changed by this CI pass.
