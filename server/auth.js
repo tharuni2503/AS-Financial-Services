@@ -293,13 +293,18 @@ async function revokeById(id, currentToken) {
 }
 
 async function revokeOthersForEmail(email, currentToken) {
-  const needle = String(email || '').toLowerCase();
+  const needle = String(email || '').trim().toLowerCase();
   if (!needle) return 0;
   const tokens = [];
   sessions.forEach((s, t) => {
     if (String(s.email || '').toLowerCase() === needle && t !== currentToken) tokens.push(t);
   });
   await Promise.all(tokens.map((t) => revoke(t)));
+  // Also remove sessions that are not present in this serverless instance.
+  if (persistence && typeof persistence.removeOthersByEmail === 'function') {
+    const removed = await persistence.removeOthersByEmail(needle, currentToken);
+    return tokens.length + (Number(removed) || 0);
+  }
   return tokens.length;
 }
 
