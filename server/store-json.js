@@ -212,7 +212,7 @@ async function listUsers() {
 }
 
 async function findUserByEmail(email) {
-  const needle = String(email || '').toLowerCase();
+  const needle = String(email || '').trim().toLowerCase();
   return db.users.find((u) => u && String(u.email || '').toLowerCase() === needle) || null;
 }
 
