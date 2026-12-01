@@ -75,6 +75,6 @@ test('auth hashes reset tokens and does not expose raw hash helper as plain toke
 
 test('API request logging excludes query strings', () => {
   const src = fs.readFileSync(path.join(root, 'server', 'index.js'), 'utf8');
-  assert.match(src, /console\\.log\\('\[api\]', req\.method, req\.path,/);
-  assert.doesNotMatch(src, /console\\.log\\('\[api\]', req\.method, req\.originalUrl,/);
+  assert.ok(src.includes("console.log('[api]', req.method, req.path,"), 'API logs should use the query-free path');
+  assert.ok(!src.includes("console.log('[api]', req.method, req.originalUrl,"), 'API logs must not include query strings');
 });
