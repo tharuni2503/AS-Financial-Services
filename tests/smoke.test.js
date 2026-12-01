@@ -78,3 +78,18 @@ test('API request logging excludes query strings', () => {
   assert.ok(src.includes("console.log('[api]', req.method, req.path,"), 'API logs should use the query-free path');
   assert.ok(!src.includes("console.log('[api]', req.method, req.originalUrl,"), 'API logs must not include query strings');
 });
+
+test('revokeAllForEmail also clears sessions persisted by other instances', async () => {
+  const auth = require(path.join(root, 'server', 'auth.js'));
+  let removedEmail = '';
+  await auth.init({
+    loadAll: async () => ({}),
+    save: async () => {},
+    remove: async () => {},
+    removeByEmail: async (email) => { removedEmail = email; return 2; }
+  }, null);
+  const issued = await auth.issue('Staff@Example.com', 'staff', { userId: 'USR-1' });
+  await auth.revokeAllForEmail('STAFF@example.com');
+  assert.equal(removedEmail, 'staff@example.com');
+  assert.equal(await auth.read(issued.token), null);
+});
