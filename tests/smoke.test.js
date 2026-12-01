@@ -72,3 +72,9 @@ test('auth hashes reset tokens and does not expose raw hash helper as plain toke
   assert.notEqual(rt.token, rt.tokenHash);
   assert.equal(auth.hashResetToken(rt.token), rt.tokenHash);
 });
+
+test('API request logging excludes query strings', () => {
+  const src = fs.readFileSync(path.join(root, 'server', 'index.js'), 'utf8');
+  assert.match(src, /console\\.log\\('\[api\]', req\.method, req\.path,/);
+  assert.doesNotMatch(src, /console\\.log\\('\[api\]', req\.method, req\.originalUrl,/);
+});
