@@ -313,6 +313,12 @@ async function handleRequest(req, res) {
     await proxyHealth(res);
     return;
   }
+  // Visual QA intentionally exercises the bundled-content fallback. The
+  // isolated CI backend has no published editorial records by design.
+  if (process.env.AS_VISUAL_TEST === '1' && requestUrl.pathname === '/api/content') {
+    sendJson(res, 503, { ok: false, error: 'No published CI fixture content' });
+    return;
+  }
   if (requestUrl.pathname === '/api/enquiries' && req.method === 'POST') {
     await proxyEnquiry(req, res);
     return;
