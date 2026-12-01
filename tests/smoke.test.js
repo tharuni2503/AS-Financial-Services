@@ -79,6 +79,30 @@ test('API request logging excludes query strings', () => {
   assert.ok(!src.includes("console.log('[api]', req.method, req.originalUrl,"), 'API logs must not include query strings');
 });
 
+test('revokeOthersForEmail also clears other persisted sessions but keeps the current token', async () => {
+  const auth = require(path.join(root, 'server', 'auth.js'));
+  let removedEmail = '';
+  let preservedToken = '';
+  await auth.init({
+    loadAll: async () => ({}),
+    save: async () => {},
+    remove: async () => {},
+    removeOthersByEmail: async (email, exceptToken) => {
+      removedEmail = email;
+      preservedToken = exceptToken;
+      return 3;
+    }
+  }, null);
+  const current = await auth.issue('staff@example.com', 'staff', { userId: 'USR-2' });
+  const other = await auth.issue('STAFF@example.com', 'staff', { userId: 'USR-2' });
+  const revoked = await auth.revokeOthersForEmail(' STAFF@example.com ', current.token);
+  assert.equal(removedEmail, 'staff@example.com');
+  assert.equal(preservedToken, current.token);
+  assert.equal(revoked, 4);
+  assert.ok(await auth.read(current.token));
+  assert.equal(await auth.read(other.token), null);
+});
+
 test('revokeAllForEmail also clears sessions persisted by other instances', async () => {
   const auth = require(path.join(root, 'server', 'auth.js'));
   let removedEmail = '';
