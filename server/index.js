@@ -2379,6 +2379,7 @@ app.patch('/api/users/:id', requireSession, requireRole('super_admin'), requireC
   const user = await store.findUserById(String(req.params.id || ''));
   if (!user) { res.status(404).json({ error: 'User not found.' }); return; }
   const body = req.body || {};
+  const previousRole = user.role;
   if (typeof body.name === 'string') user.name = body.name.trim().slice(0, 120);
   if (typeof body.role === 'string') {
     const role = normalizeRole(body.role);
@@ -2407,6 +2408,7 @@ app.patch('/api/users/:id', requireSession, requireRole('super_admin'), requireC
     await auth.revokeAllForEmail(user.email);
   }
   await store.upsertUser(user);
+  if (previousRole !== user.role) await auth.revokeAllForEmail(user.email);
   audit(req, { type: 'user.updated', summary: 'User updated: ' + user.email, targetType: 'user', targetId: user.id, meta: { role: user.role, active: user.active !== false } });
   res.json({ ok: true, user: userPublic(user) });
 }));
@@ -2527,6 +2529,7 @@ async function boot(options) {
             loadOne: (token) => store.getSession ? store.getSession(token) : Promise.resolve(null),
             save: (token, session) => store.saveSession(token, session),
             remove: (token) => store.deleteSession(token),
+            removeByEmail: (email) => store.deleteSessionsForEmail ? store.deleteSessionsForEmail(email) : Promise.resolve(0),
             removeExpired: () => store.deleteExpiredSessions ? store.deleteExpiredSessions() : Promise.resolve()
           }
         : null;
