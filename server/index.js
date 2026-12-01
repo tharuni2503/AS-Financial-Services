@@ -2530,6 +2530,7 @@ async function boot(options) {
             save: (token, session) => store.saveSession(token, session),
             remove: (token) => store.deleteSession(token),
             removeByEmail: (email) => store.deleteSessionsForEmail ? store.deleteSessionsForEmail(email) : Promise.resolve(0),
+            removeOthersByEmail: (email, exceptToken) => store.deleteSessionsForEmail ? store.deleteSessionsForEmail(email, exceptToken) : Promise.resolve(0),
             removeExpired: () => store.deleteExpiredSessions ? store.deleteExpiredSessions() : Promise.resolve()
           }
         : null;
