@@ -79,6 +79,41 @@ test('Follow-up timeline and activity', async (t) => {
     assert.ok(enquiryId);
   });
 
+  await t.test('edit enquiry persists every editable field', async () => {
+    const patch = {
+      name: 'Updated Timeline Test',
+      phone: '9876543211',
+      email: 'updated-t@example.com',
+      city: 'Secunderabad',
+      product: 'Personal Loan',
+      amount: '750000',
+      income: '85000',
+      employment: 'Salaried',
+      source: 'Phone call',
+      submissionId: 'sub-tl-edit-1',
+      consent: true,
+      status: 'In Progress',
+      priority: 'High',
+      owner: 'Advisor One',
+      followUpDate: '2026-12-08',
+      lastContactedAt: '2026-12-02',
+      message: 'Updated enquiry details'
+    };
+    const updated = await api(`/api/enquiries/${enquiryId}`, {
+      method: 'PATCH', token: admin.token, csrf: admin.csrf, body: patch
+    });
+    assert.equal(updated.status, 200);
+    for (const [key, value] of Object.entries(patch)) {
+      assert.equal(updated.json.enquiry[key], value, key + ' should be saved');
+    }
+    const listed = await api('/api/enquiries', { token: admin.token });
+    const persisted = (listed.json.enquiries || []).find(item => item.id === enquiryId);
+    assert.ok(persisted, 'edited enquiry should remain in the server list');
+    for (const [key, value] of Object.entries(patch)) {
+      assert.equal(persisted[key], value, key + ' should survive a fresh server read');
+    }
+  });
+
   await t.test('schedule follow-up creates activity', async () => {
     const res = await api(`/api/enquiries/${enquiryId}`, { method: 'PATCH', token: admin.token, csrf: admin.csrf, body: { followUpDate: '2026-12-01', activityId: 'act-sched-1' } });
     assert.equal(res.status, 200);
