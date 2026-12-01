@@ -51,6 +51,8 @@ fs.mkdirSync(profile, { recursive: true });
 
 const browser = spawn(chrome, [
   '--headless=new',
+  '--no-sandbox',
+  '--disable-dev-shm-usage',
   `--remote-debugging-port=${port}`,
   `--user-data-dir=${profile}`,
   '--no-first-run',
@@ -63,7 +65,7 @@ const browser = spawn(chrome, [
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 async function endpoint() {
-  for (let attempt = 0; attempt < 100; attempt += 1) {
+  for (let attempt = 0; attempt < 300; attempt += 1) {
     try {
       const response = await fetch(`http://127.0.0.1:${port}/json/list`);
       const targets = await response.json();
@@ -291,9 +293,12 @@ const lenderInteraction = await evaluate(`(() => {
   tab.click();
   const cards = [...document.querySelectorAll('.lender-card')];
   return {
+    filter: tab?.dataset.filter || null,
+    pressed: tab?.getAttribute('aria-pressed') || null,
     visible: cards.filter(c => !c.hidden).length,
-    count: document.querySelector('[data-lender-count]').textContent,
-    allVisibleArePSU: cards.filter(c => !c.hidden).every(c => c.dataset.category === 'psu')
+    count: document.querySelector('[data-lender-count]')?.textContent || '',
+    visibleCategories: cards.filter(c => !c.hidden).map(c => c.dataset.category),
+    allVisibleMatchFilter: !!tab && cards.filter(c => !c.hidden).every(c => c.dataset.category === tab.dataset.filter)
   };
 })()`);
 

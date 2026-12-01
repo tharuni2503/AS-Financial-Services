@@ -182,22 +182,32 @@ async function issue(email, role, meta) {
 async function read(token) {
   if (!token) return null;
   let session = sessions.get(token);
-  if (!session && persistence && typeof persistence.loadOne === 'function') {
+  // A warm serverless instance may hold a cached session that another instance
+  // has already revoked in the shared database. When persistence supports
+  // point reads, always treat it as the source of truth and fail closed if the
+  // lookup fails; never authenticate from a stale in-memory copy.
+  if (persistence && typeof persistence.loadOne === 'function') {
     try {
       const loaded = await persistence.loadOne(token);
-      if (loaded) {
-        const exp = typeof loaded.expiresAt === 'number' ? loaded.expiresAt : Date.parse(loaded.expiresAt);
-        if (exp && exp > Date.now()) {
-          session = Object.assign({}, loaded, {
-            expiresAt: exp,
-            createdAt: typeof loaded.createdAt === 'number' ? loaded.createdAt : Date.parse(loaded.createdAt) || Date.now(),
-            lastSeenAt: typeof loaded.lastSeenAt === 'number' ? loaded.lastSeenAt : (Date.parse(loaded.lastSeenAt) || Date.now())
-          });
-          sessions.set(token, session);
-        }
+      if (!loaded) {
+        sessions.delete(token);
+        return null;
       }
+      const exp = typeof loaded.expiresAt === 'number' ? loaded.expiresAt : Date.parse(loaded.expiresAt);
+      if (!exp || exp <= Date.now()) {
+        sessions.delete(token);
+        return null;
+      }
+      session = Object.assign({}, loaded, {
+        expiresAt: exp,
+        createdAt: typeof loaded.createdAt === 'number' ? loaded.createdAt : Date.parse(loaded.createdAt) || Date.now(),
+        lastSeenAt: typeof loaded.lastSeenAt === 'number' ? loaded.lastSeenAt : (Date.parse(loaded.lastSeenAt) || Date.now())
+      });
+      sessions.set(token, session);
     } catch (err) {
-      console.warn('[auth] session load failed:', err && err.message ? err.message : err);
+      sessions.delete(token);
+      console.warn('[auth] session load failed; rejecting cached session:', err && err.message ? err.message : err);
+      return null;
     }
   }
   if (!session) return null;
@@ -233,10 +243,20 @@ async function revoke(token) {
 }
 
 async function revokeAllForEmail(email) {
-  const needle = String(email || '').toLowerCase();
+  const needle = String(email || '').trim().toLowerCase();
+  if (!needle) return 0;
   const tokens = [];
-  sessions.forEach((s, t) => { if (String(s.email || '').toLowerCase() === needle) tokens.push(t); });
+  sessions.forEach((s, t) => {
+    if (String(s.email || '').toLowerCase() === needle) tokens.push(t);
+  });
   await Promise.all(tokens.map((t) => revoke(t)));
+  // The in-memory map may not contain sessions created by other serverless
+  // instances. Revoke persisted sessions by account as well.
+  if (persistence && typeof persistence.removeByEmail === 'function') {
+    const removed = await persistence.removeByEmail(needle);
+    return tokens.length + (Number(removed) || 0);
+  }
+  return tokens.length;
 }
 
 function publicSessionInfo(session, token, currentToken) {
@@ -283,13 +303,18 @@ async function revokeById(id, currentToken) {
 }
 
 async function revokeOthersForEmail(email, currentToken) {
-  const needle = String(email || '').toLowerCase();
+  const needle = String(email || '').trim().toLowerCase();
   if (!needle) return 0;
   const tokens = [];
   sessions.forEach((s, t) => {
     if (String(s.email || '').toLowerCase() === needle && t !== currentToken) tokens.push(t);
   });
   await Promise.all(tokens.map((t) => revoke(t)));
+  // Also remove sessions that are not present in this serverless instance.
+  if (persistence && typeof persistence.removeOthersByEmail === 'function') {
+    const removed = await persistence.removeOthersByEmail(needle, currentToken);
+    return tokens.length + (Number(removed) || 0);
+  }
   return tokens.length;
 }
 
