@@ -534,7 +534,7 @@ async function deleteSessionById(id) {
 }
 
 async function deleteSessionsForEmail(email, exceptToken) {
-  const needle = String(email || '').toLowerCase();
+  const needle = String(email || '').trim().toLowerCase();
   if (!needle) return 0;
   if (exceptToken) {
     const res = await getPool().query('DELETE FROM sessions WHERE LOWER(email) = $1 AND token <> $2', [needle, exceptToken]);
