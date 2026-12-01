@@ -230,6 +230,12 @@ function checkAdmin() {
 }
 
 function checkStaticFallbacks() {
+  const homePage = read('index.html');
+  const lenderPage = read('lenders.html');
+  const renderJs = read('assets/js/render.js');
+  assert.doesNotMatch(homePage, /name="description"[^>]*37 lenders/i, 'Homepage metadata must not hard-code a lender count');
+  assert.doesNotMatch(lenderPage, /name="description"[^>]*37 lenders/i, 'Lender page metadata must not hard-code a lender count');
+  assert.match(renderJs, /testimonialSection\.hidden = TESTIMONIALS\.length === 0/, 'Empty published testimonials must not render an empty customer-feedback section');
   const escapeHtml = (value) => String(value ?? '').replace(/[&<>"']/g, (ch) => ({
     '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
   }[ch]));
