@@ -3,7 +3,7 @@
    Palette: deep navy + antique gold on warm, light paper tones
    ========================================================================== */
 
-/* Brand fonts are loaded once in each page head; avoid a render-blocking duplicate @import. */
+@import url('https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=Instrument+Serif:ital@0;1&display=swap');
 
 :root {
   /* Brand */
@@ -57,7 +57,7 @@
   --transition: .2s ease;
   /* Typography */
   --sans: 'Manrope', 'Segoe UI', system-ui, -apple-system, sans-serif;
-  --serif: 'Playfair Display', Georgia, 'Times New Roman', serif;
+  --serif: 'Instrument Serif', Georgia, 'Times New Roman', serif;
   --container: 1200px;
   --header-h: 84px;
   --ticker-h: 0px;
