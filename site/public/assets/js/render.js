@@ -171,6 +171,8 @@ function initHome() {
   mount('homeProducts', PRODUCTS.map(productCard).join(''));
   mount('homeProfiles', profilePills());
   mount('homeTestimonials', testimonialDeck());
+  const testimonialSection = document.getElementById('homeTestimonials')?.closest('section');
+  if (testimonialSection) testimonialSection.hidden = TESTIMONIALS.length === 0;
   mount('homeFaqs', FAQS.filter((faq) => faq.source === 'index.html').map(faqItem).join(''));
   mount('homeGuides', GUIDES.slice(0, 3).map(guideCard).join(''));
   mount('homeGallery', GALLERY.map(galleryCard).join(''));
