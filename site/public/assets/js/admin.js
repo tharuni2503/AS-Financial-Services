@@ -450,10 +450,11 @@
       source: e.source || 'Website form',
       employment: e.employment || '',
       status: status,
-      priority: 'Medium',
-      owner: 'Admin',
+      priority: e.priority || 'Medium',
+      owner: e.owner || 'Admin',
       message: e.message || '',
       followUpDate: e.followUpDate || '',
+      lastContactedAt: e.lastContactedAt || '',
       followUpCompletedAt: e.followUpCompletedAt || '',
       followUpActivity: Array.isArray(e.followUpActivity) ? e.followUpActivity : [],
       consent: !!e.consent,
@@ -2138,7 +2139,7 @@
         // The server PATCH accepts every field this modal can edit. Sending
         // fewer fields was the reason edits appeared to save but disappeared.
         const patch = {
-          name, phone, email, city, product,
+          name, phone, email, city, product: payload.product,
           amount: rawAmount || 'Not sure yet',
           income: payload.income,
           employment: payload.employment,
