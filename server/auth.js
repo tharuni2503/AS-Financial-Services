@@ -233,10 +233,20 @@ async function revoke(token) {
 }
 
 async function revokeAllForEmail(email) {
-  const needle = String(email || '').toLowerCase();
+  const needle = String(email || '').trim().toLowerCase();
+  if (!needle) return 0;
   const tokens = [];
-  sessions.forEach((s, t) => { if (String(s.email || '').toLowerCase() === needle) tokens.push(t); });
+  sessions.forEach((s, t) => {
+    if (String(s.email || '').toLowerCase() === needle) tokens.push(t);
+  });
   await Promise.all(tokens.map((t) => revoke(t)));
+  // The in-memory map may not contain sessions created by other serverless
+  // instances. Revoke persisted sessions by account as well.
+  if (persistence && typeof persistence.removeByEmail === 'function') {
+    const removed = await persistence.removeByEmail(needle);
+    return tokens.length + (Number(removed) || 0);
+  }
+  return tokens.length;
 }
 
 function publicSessionInfo(session, token, currentToken) {
