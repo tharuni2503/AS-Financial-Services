@@ -182,22 +182,32 @@ async function issue(email, role, meta) {
 async function read(token) {
   if (!token) return null;
   let session = sessions.get(token);
-  if (!session && persistence && typeof persistence.loadOne === 'function') {
+  // A warm serverless instance may hold a cached session that another instance
+  // has already revoked in the shared database. When persistence supports
+  // point reads, always treat it as the source of truth and fail closed if the
+  // lookup fails; never authenticate from a stale in-memory copy.
+  if (persistence && typeof persistence.loadOne === 'function') {
     try {
       const loaded = await persistence.loadOne(token);
-      if (loaded) {
-        const exp = typeof loaded.expiresAt === 'number' ? loaded.expiresAt : Date.parse(loaded.expiresAt);
-        if (exp && exp > Date.now()) {
-          session = Object.assign({}, loaded, {
-            expiresAt: exp,
-            createdAt: typeof loaded.createdAt === 'number' ? loaded.createdAt : Date.parse(loaded.createdAt) || Date.now(),
-            lastSeenAt: typeof loaded.lastSeenAt === 'number' ? loaded.lastSeenAt : (Date.parse(loaded.lastSeenAt) || Date.now())
-          });
-          sessions.set(token, session);
-        }
+      if (!loaded) {
+        sessions.delete(token);
+        return null;
       }
+      const exp = typeof loaded.expiresAt === 'number' ? loaded.expiresAt : Date.parse(loaded.expiresAt);
+      if (!exp || exp <= Date.now()) {
+        sessions.delete(token);
+        return null;
+      }
+      session = Object.assign({}, loaded, {
+        expiresAt: exp,
+        createdAt: typeof loaded.createdAt === 'number' ? loaded.createdAt : Date.parse(loaded.createdAt) || Date.now(),
+        lastSeenAt: typeof loaded.lastSeenAt === 'number' ? loaded.lastSeenAt : (Date.parse(loaded.lastSeenAt) || Date.now())
+      });
+      sessions.set(token, session);
     } catch (err) {
-      console.warn('[auth] session load failed:', err && err.message ? err.message : err);
+      sessions.delete(token);
+      console.warn('[auth] session load failed; rejecting cached session:', err && err.message ? err.message : err);
+      return null;
     }
   }
   if (!session) return null;
