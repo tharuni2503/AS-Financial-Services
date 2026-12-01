@@ -80,6 +80,8 @@ test('Follow-up timeline and activity', async (t) => {
   });
 
   await t.test('edit enquiry persists every editable field', async () => {
+    const adminSource = fs.readFileSync(path.join(ROOT, 'site/public/assets/js/admin.js'), 'utf8');
+    assert.match(adminSource, /product:\\s*payload\\.product/, 'edit form must send the selected product instead of an undefined variable');
     const patch = {
       name: 'Updated Timeline Test',
       phone: '9876543211',
