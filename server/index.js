@@ -182,7 +182,8 @@ app.use('/api', (req, res, next) => {
   res.setHeader('Cache-Control', 'no-store');
   const started = Date.now();
   res.on('finish', () => {
-    console.log('[api]', req.method, req.originalUrl, res.statusCode, (Date.now() - started) + 'ms');
+    // Log the route path only: query strings can contain emails, search terms, or tokens.
+    console.log('[api]', req.method, req.path, res.statusCode, (Date.now() - started) + 'ms');
   });
   next();
 });
