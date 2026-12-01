@@ -65,3 +65,83 @@ jobs:
 
       - name: Audit deployed frontend routes, metadata, and sitemap
         run: npm --prefix site run audit
+
+      - name: Install Chrome for real-browser QA
+        id: setup-chrome
+        uses: browser-actions/setup-chrome@v1
+
+      - name: Run desktop and mobile browser QA against isolated services
+        shell: bash
+        env:
+          CHROME_PATH: ${{ steps.setup-chrome.outputs.chrome-path }}
+          SITE_URL: http://127.0.0.1:4173
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/as-financial-visual-data"
+          AS_DATA_DIR="$RUNNER_TEMP/as-financial-visual-data" \
+          NODE_ENV=development \
+          PORT=3000 \
+          ADMIN_EMAIL=visual-admin@example.test \
+          ADMIN_PASSWORD='Visual-CI-Only-Password-123!' \
+          APP_URL=http://127.0.0.1:3000 \
+            node server/index.js > "$RUNNER_TEMP/as-financial-visual-api.log" 2>&1 &
+          api_pid=$!
+
+          AS_API_ORIGIN=http://127.0.0.1:3000 \
+          SITE_PORT=4173 \
+            node site/server.cjs > "$RUNNER_TEMP/as-financial-visual-site.log" 2>&1 &
+          site_pid=$!
+
+          cleanup() {
+            kill "$site_pid" "$api_pid" 2>/dev/null || true
+          }
+          trap cleanup EXIT
+
+          ready=0
+          for attempt in {1..60}; do
+            if curl --fail --silent "$SITE_URL/api/health" >/dev/null; then
+              ready=1
+              break
+            fi
+            sleep 0.5
+          done
+          if [ "$ready" -ne 1 ]; then
+            cat "$RUNNER_TEMP/as-financial-visual-api.log"
+            cat "$RUNNER_TEMP/as-financial-visual-site.log"
+            echo "Isolated frontend/backend services did not become healthy."
+            exit 1
+          fi
+
+          npm --prefix site run visual
+
+          node --input-type=module <<'NODE'
+          import fs from 'node:fs';
+          const path = 'site/docs/visual-check.json';
+          const report = JSON.parse(fs.readFileSync(path, 'utf8'));
+          const failures = [];
+          if (report.summary.layoutsChecked !== 165) failures.push('Expected 165 responsive route/width checks.');
+          if (report.summary.overflowFailures > 0) failures.push(`Horizontal overflow in ${report.summary.overflowFailures} layouts.`);
+          if (report.summary.pagesWithoutH1 > 0) failures.push(`Missing H1 on ${report.summary.pagesWithoutH1} page checks.`);
+          if (report.summary.jsExceptions > 0) failures.push(`JavaScript exceptions: ${report.summary.jsExceptions}.`);
+          const checks = report.interaction || {};
+          if (!checks.lenderInteraction?.allVisibleArePSU || checks.lenderInteraction?.visible < 1) failures.push('Lender category filtering did not pass.');
+          if (!checks.adminInteraction?.showsPassword || !checks.adminInteraction?.hidesPassword || !checks.adminInteraction?.dashboardHidden) failures.push('Admin login privacy/visibility checks did not pass.');
+          if (!checks.reducedMotion?.matches) failures.push('Reduced-motion preference was not respected by the test page.');
+          if (checks.bootErrorUx?.overflow) failures.push('Mobile boot-error notice causes horizontal overflow.');
+          if (failures.length) {
+            console.error(failures.join('\\n'));
+            process.exit(1);
+          }
+          console.log('Browser QA gate passed:', report.summary);
+          NODE
+
+      - name: Upload browser QA report and screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: as-financial-browser-qa
+          path: |
+            site/docs/visual-check.json
+            site/docs/screenshots/
+          if-no-files-found: ignore
+          retention-days: 14
