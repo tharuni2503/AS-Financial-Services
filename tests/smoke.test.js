@@ -117,3 +117,41 @@ test('revokeAllForEmail also clears sessions persisted by other instances', asyn
   assert.equal(removedEmail, 'staff@example.com');
   assert.equal(await auth.read(issued.token), null);
 });
+
+
+test('read rejects a cached session revoked by another server instance', async () => {
+  const auth = require(path.join(root, 'server', 'auth.js'));
+  const persisted = new Map();
+  await auth.init({
+    loadAll: async () => Object.fromEntries(persisted),
+    loadOne: async (token) => persisted.get(token) || null,
+    save: async (token, session) => { persisted.set(token, { ...session }); },
+    remove: async (token) => { persisted.delete(token); }
+  }, null);
+  const issued = await auth.issue('shared@example.com', 'admin', { userId: 'USR-SHARED' });
+  assert.ok(await auth.read(issued.token), 'session should initially be valid');
+
+  // Simulate a different serverless instance deleting the shared DB row. This
+  // process still has the token cached, but must not authenticate it.
+  persisted.delete(issued.token);
+  assert.equal(await auth.read(issued.token), null, 'revoked DB session must invalidate this instance cache');
+});
+
+test('read fails closed when shared session persistence is unavailable', async () => {
+  const auth = require(path.join(root, 'server', 'auth.js'));
+  let available = true;
+  const persisted = new Map();
+  await auth.init({
+    loadAll: async () => ({}),
+    loadOne: async (token) => {
+      if (!available) throw new Error('database unavailable');
+      return persisted.get(token) || null;
+    },
+    save: async (token, session) => { persisted.set(token, { ...session }); },
+    remove: async (token) => { persisted.delete(token); }
+  }, null);
+  const issued = await auth.issue('fail-closed@example.com', 'admin', { userId: 'USR-FAIL-CLOSED' });
+  assert.ok(await auth.read(issued.token));
+  available = false;
+  assert.equal(await auth.read(issued.token), null, 'cached session must not bypass failed authoritative lookup');
+});
