@@ -124,7 +124,7 @@ jobs:
           if (report.summary.pagesWithoutH1 > 0) failures.push(`Missing H1 on ${report.summary.pagesWithoutH1} page checks.`);
           if (report.summary.jsExceptions > 0) failures.push(`JavaScript exceptions: ${report.summary.jsExceptions}.`);
           const checks = report.interaction || {};
-          if (!checks.lenderInteraction?.allVisibleArePSU || checks.lenderInteraction?.visible < 1) failures.push('Lender category filtering did not pass.');
+          if (!checks.lenderInteraction?.allVisibleMatchFilter || checks.lenderInteraction?.pressed !== 'true' || checks.lenderInteraction?.visible < 1) failures.push('Lender category filtering did not pass: ' + JSON.stringify(checks.lenderInteraction));
           if (!checks.adminInteraction?.showsPassword || !checks.adminInteraction?.hidesPassword || !checks.adminInteraction?.dashboardHidden) failures.push('Admin login privacy/visibility checks did not pass.');
           if (!checks.reducedMotion?.matches) failures.push('Reduced-motion preference was not respected by the test page.');
           if (checks.bootErrorUx?.overflow) failures.push('Mobile boot-error notice causes horizontal overflow.');
