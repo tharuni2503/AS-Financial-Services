@@ -51,6 +51,8 @@ fs.mkdirSync(profile, { recursive: true });
 
 const browser = spawn(chrome, [
   '--headless=new',
+  '--no-sandbox',
+  '--disable-dev-shm-usage',
   `--remote-debugging-port=${port}`,
   `--user-data-dir=${profile}`,
   '--no-first-run',
@@ -63,7 +65,7 @@ const browser = spawn(chrome, [
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 async function endpoint() {
-  for (let attempt = 0; attempt < 100; attempt += 1) {
+  for (let attempt = 0; attempt < 300; attempt += 1) {
     try {
       const response = await fetch(`http://127.0.0.1:${port}/json/list`);
       const targets = await response.json();
