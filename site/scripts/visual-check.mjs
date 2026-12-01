@@ -293,9 +293,12 @@ const lenderInteraction = await evaluate(`(() => {
   tab.click();
   const cards = [...document.querySelectorAll('.lender-card')];
   return {
+    filter: tab?.dataset.filter || null,
+    pressed: tab?.getAttribute('aria-pressed') || null,
     visible: cards.filter(c => !c.hidden).length,
-    count: document.querySelector('[data-lender-count]').textContent,
-    allVisibleArePSU: cards.filter(c => !c.hidden).every(c => c.dataset.category === 'psu')
+    count: document.querySelector('[data-lender-count]')?.textContent || '',
+    visibleCategories: cards.filter(c => !c.hidden).map(c => c.dataset.category),
+    allVisibleMatchFilter: !!tab && cards.filter(c => !c.hidden).every(c => c.dataset.category === tab.dataset.filter)
   };
 })()`);
 
